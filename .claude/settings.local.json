@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep:*)",
+      "Bash(cat:*)",
+      "Bash(tail:*)",
+      "Bash(cd /Users/nhut/Documents/GKIM/SSH-DEV/dnai-ai-console/libs/proto-schema && pnpm proto:generate 2>&1)",
+      "Bash(cd /Users/nhut/Documents/GKIM/SSH-DEV/dnai-ai-console/packages/call-svc && pnpm type-check 2>&1)",
+      "Bash(ls:*)",
+      "Bash(python3:*)",
+      "Bash(grep call\\\\|CallGrpc:*)",
+      "Bash(pnpm:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(head:*)",
+      "Bash(git:*)",
+      "Bash(gh run:*)",
+      "Bash(echo gh not found:*)",
+      "Bash(echo gh CLI not available:*)",
+      "Bash(timeout 15 node:*)",
+      "Bash(lsof:*)",
+      "Bash(echo done:*)",
+      "Bash(brew services:*)",
+      "Bash(npx create-next-app@latest:*)",
+      "Bash(pkill:*)",
+      "Bash(npm install:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npm run:*)",
+      "WebFetch(domain:www.twilio.com)",
+      "WebFetch(domain:twilio.github.io)"
+    ]
+  }
+}
