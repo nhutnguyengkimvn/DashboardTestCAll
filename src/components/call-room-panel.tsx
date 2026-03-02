@@ -29,6 +29,7 @@ export function CallRoomPanel() {
   const [startError, setStartError] = useState<string | null>(null);
   const [invitedParticipants, setInvitedParticipants] = useState<CallParticipant[]>([]);
   const [heldIds, setHeldIds] = useState<Set<string>>(new Set());
+  const [isMainOnHold, setIsMainOnHold] = useState(false);
 
   const { rooms, loading: roomsLoading, error: roomsError, refresh: refreshRooms } = useRooms(form.workspaceId);
 
@@ -67,6 +68,7 @@ export function CallRoomPanel() {
     await active.disconnect();
     setInvitedParticipants([]);
     setHeldIds(new Set());
+    setIsMainOnHold(false);
     refreshRooms();
   };
   const handleEndMeeting = async () => {
@@ -74,6 +76,14 @@ export function CallRoomPanel() {
     setInvitedParticipants([]);
     setHeldIds(new Set());
     refreshRooms();
+  };
+
+  const handleMainHold = () => setIsMainOnHold(v => !v);
+  const handleMainKick = async () => {
+    const roomId = voice.getRoomId();
+    const callSid = voice.getCallSid();
+    if (!roomId || !callSid) return;
+    await kickParticipant(roomId, voice.getWorkspaceId(), callSid);
   };
 
   const handleInvite = async (callee: string, identity: string) => {
@@ -85,16 +95,16 @@ export function CallRoomPanel() {
 
   const handleKick = async (participant: CallParticipant) => {
     const roomId = voice.getRoomId();
-    if (!roomId) return;
-    await kickParticipant(roomId, voice.getWorkspaceId(), participant.id);
+    if (!roomId || !participant.call_sid) return;
+    await kickParticipant(roomId, voice.getWorkspaceId(), participant.call_sid);
     setInvitedParticipants(prev => prev.filter(p => p.id !== participant.id));
     setHeldIds(prev => { const next = new Set(prev); next.delete(participant.id); return next; });
   };
 
   const handleHold = async (participant: CallParticipant, hold: boolean) => {
     const roomId = voice.getRoomId();
-    if (!roomId) return;
-    await holdParticipant(roomId, participant.id, voice.getWorkspaceId(), hold);
+    if (!roomId || !participant.call_sid) return;
+    await holdParticipant(roomId, participant.call_sid, voice.getWorkspaceId(), hold);
     setHeldIds(prev => {
       const next = new Set(prev);
       hold ? next.add(participant.id) : next.delete(participant.id);
@@ -198,11 +208,15 @@ export function CallRoomPanel() {
 
             {isConnected && !isVideo && (
               <VoiceConnectedSection
+                callee={form.phoneNumber}
                 isMuted={voice.isMuted}
+                isMainOnHold={isMainOnHold}
                 isDisconnecting={isDisconnecting}
                 participants={invitedParticipants}
                 heldIds={heldIds}
                 onToggleMute={voice.toggleMute}
+                onMainHold={handleMainHold}
+                onMainKick={handleMainKick}
                 onLeave={handleDisconnect}
                 onEndMeeting={handleEndMeeting}
                 onInvite={handleInvite}

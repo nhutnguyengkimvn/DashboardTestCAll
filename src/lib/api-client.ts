@@ -72,22 +72,22 @@ export async function inviteParticipant(
   return body.data ?? body;
 }
 
-export async function kickParticipant(roomId: string, workspaceId: string, participantId: string): Promise<void> {
+export async function kickParticipant(roomId: string, workspaceId: string, callSid: string): Promise<void> {
   const res = await fetch(`${BASE_URL}/sessions/rooms/${roomId}/participants/kick`, {
     ...opts,
     method: "POST",
-    body: JSON.stringify({ workspace_id: workspaceId, participant_id: participantId }),
+    body: JSON.stringify({ workspace_id: workspaceId, call_sid: callSid }),
   });
   if (!res.ok) throw new Error(`Kick failed: ${res.status}`);
 }
 
 export async function holdParticipant(
   roomId: string,
-  participantId: string,
+  callSid: string,
   workspaceId: string,
   hold: boolean,
 ): Promise<void> {
-  const res = await fetch(`${BASE_URL}/sessions/rooms/${roomId}/participants/${participantId}/hold`, {
+  const res = await fetch(`${BASE_URL}/sessions/rooms/${roomId}/participants/${callSid}/hold`, {
     ...opts,
     method: "PUT",
     body: JSON.stringify({ workspace_id: workspaceId, hold }),

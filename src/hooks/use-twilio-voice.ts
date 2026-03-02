@@ -54,6 +54,13 @@ export function useTwilioVoice() {
       const device = new Device(token, { logLevel: "warn" });
       deviceRef.current = device;
 
+      // Device-level errors (audio permissions denied, token expired, ICE failures)
+      device.on("error", (twilioError: { message: string }) => {
+        setError(twilioError.message);
+        setCallState("error");
+        reset();
+      });
+
       // Normalize to E.164: 2125551234 → +12125551234 (US default)
       const digits = phoneNumber.replace(/\D/g, "");
       const to = phoneNumber.startsWith("+") ? phoneNumber : `+1${digits}`;
@@ -66,10 +73,13 @@ export function useTwilioVoice() {
       };
       const call = await device.connect({ params });
       callRef.current = call;
-      setCallState("connected");
 
-      setDuration(0);
-      timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
+      // "accept" fires when WebRTC audio channel is established — audio is live at this point
+      call.on("accept", () => {
+        setCallState("connected");
+        setDuration(0);
+        timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
+      });
 
       call.on("disconnect", () => {
         setCallState("idle");
@@ -129,6 +139,7 @@ export function useTwilioVoice() {
 
   const getRoomId = useCallback(() => roomIdRef.current, []);
   const getWorkspaceId = useCallback(() => workspaceIdRef.current, []);
+  const getCallSid = useCallback(() => callRef.current?.parameters?.CallSid ?? null, []);
 
-  return { callState, isMuted, error, duration, connect, disconnect, endMeeting, toggleMute, getRoomId, getWorkspaceId };
+  return { callState, isMuted, error, duration, connect, disconnect, endMeeting, toggleMute, getRoomId, getWorkspaceId, getCallSid };
 }
