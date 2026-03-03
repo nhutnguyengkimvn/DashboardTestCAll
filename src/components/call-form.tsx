@@ -56,7 +56,8 @@ export function CallForm({ data, onChange, onSubmit, onFillDefaults, loading }: 
       phoneNumber: DEFAULT_PHONE,
       roomName: crypto.randomUUID(),
       workspaceId: DEFAULT_WORKSPACE_ID,
-      identity: DEFAULT_IDENTITY,
+      callerIdentity: DEFAULT_IDENTITY,
+      calleeIdentity: crypto.randomUUID(),
       callType: data.callType,
     });
   };
@@ -64,13 +65,21 @@ export function CallForm({ data, onChange, onSubmit, onFillDefaults, loading }: 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
       {data.callType === "voice" && (
-        <Field
-          label="Phone Number"
-          value={data.phoneNumber}
-          placeholder="+12125551234"
-          type="tel"
-          onChange={(v) => onChange("phoneNumber", v)}
-        />
+        <>
+          <Field
+            label="Phone Number"
+            value={data.phoneNumber}
+            placeholder="+12125551234"
+            type="tel"
+            onChange={(v) => onChange("phoneNumber", v)}
+          />
+          <Field
+            label="Identity To (callee)"
+            value={data.calleeIdentity}
+            placeholder="user-id-of-callee"
+            onChange={(v) => onChange("calleeIdentity", v)}
+          />
+        </>
       )}
       <Field
         label="Room Name"
@@ -85,10 +94,10 @@ export function CallForm({ data, onChange, onSubmit, onFillDefaults, loading }: 
         onChange={(v) => onChange("workspaceId", v)}
       />
       <Field
-        label="Identity (optional)"
-        value={data.identity}
+        label="Caller Identity (optional)"
+        value={data.callerIdentity}
         placeholder="agent-01"
-        onChange={(v) => onChange("identity", v)}
+        onChange={(v) => onChange("callerIdentity", v)}
       />
 
       <button

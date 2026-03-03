@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { PhoneCall, Video, AlertCircle } from "lucide-react";
 import { useTwilioVoice } from "@/hooks/use-twilio-voice";
 import { useTwilioVideoRoom } from "@/hooks/use-twilio-video-room";
@@ -16,7 +16,8 @@ import type { CallFormData, CallParticipant } from "@/types/call";
 
 const DEFAULT_FORM: CallFormData = {
   workspaceId: "447c0d66-ac2b-4120-8378-cf9858fc5af4",
-  identity: "f9deb6d0-55e7-4bed-9d36-482cad36b442",
+  callerIdentity: "f9deb6d0-55e7-4bed-9d36-482cad36b442",
+  calleeIdentity: "",
   roomName: "",
   phoneNumber: "",
   callType: "voice",
@@ -37,6 +38,23 @@ export function CallRoomPanel() {
   const active = isVideo ? videoRoom : voice;
   const { callState, isMuted, error, duration } = active;
 
+
+  // Clean local state when conference ends externally (remote hang up, Twilio end, etc.)
+  const wasActiveRef = useRef(false);
+  useEffect(() => {
+    if (callState === "connected" || callState === "connecting") {
+      wasActiveRef.current = true;
+    }
+    if (callState === "idle" && wasActiveRef.current) {
+      wasActiveRef.current = false;
+      setInvitedParticipants([]);
+      setHeldIds(new Set());
+      setIsMainOnHold(false);
+      refreshRooms();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [callState]);
+
   const isConnected = callState === "connected";
   const isConnecting = callState === "connecting";
   const isDisconnecting = callState === "disconnecting";
@@ -47,16 +65,16 @@ export function CallRoomPanel() {
     try {
       if (isVideo) {
         const [token, room] = await Promise.all([
-          fetchVideoToken(form.workspaceId, form.identity),
+          fetchVideoToken(form.workspaceId, form.callerIdentity),
           createRoom(form.workspaceId, form.roomName, "video"),
         ]);
-        await videoRoom.connect(token, room, form.workspaceId, form.identity, form.roomName);
+        await videoRoom.connect(token, room, form.workspaceId, form.callerIdentity, form.roomName);
       } else {
         const [token, room] = await Promise.all([
-          fetchVoiceToken(form.workspaceId, form.identity),
+          fetchVoiceToken(form.workspaceId, form.callerIdentity),
           createRoom(form.workspaceId, form.roomName, "voice"),
         ]);
-        await voice.connect(token, form.phoneNumber, room, form.workspaceId, form.identity);
+        await voice.connect(token, form.phoneNumber, room, form.workspaceId, form.callerIdentity, form.calleeIdentity);
       }
       refreshRooms();
     } catch (err) {
@@ -78,33 +96,56 @@ export function CallRoomPanel() {
     refreshRooms();
   };
 
-  const handleMainHold = () => setIsMainOnHold(v => !v);
+  const handleMainHold = async () => {
+    const roomId = voice.getRoomId();
+    if (!roomId) return;
+    const next = !isMainOnHold;
+    await holdParticipant(roomId, form.callerIdentity, voice.getWorkspaceId(), next);
+    setIsMainOnHold(next);
+  };
+
   const handleMainKick = async () => {
     const roomId = voice.getRoomId();
-    const callSid = voice.getCallSid();
-    if (!roomId || !callSid) return;
-    await kickParticipant(roomId, voice.getWorkspaceId(), callSid);
+    if (!roomId) return;
+    try {
+      await kickParticipant(roomId, voice.getWorkspaceId(), form.callerIdentity);
+    } catch (err) {
+      setStartError(err instanceof Error ? err.message : "Kick failed");
+    }
   };
 
   const handleInvite = async (callee: string, identity: string) => {
     const roomId = voice.getRoomId();
     if (!roomId) return;
     const participant = await inviteParticipant(roomId, voice.getWorkspaceId(), callee, identity);
-    setInvitedParticipants(prev => [...prev, participant]);
+    setInvitedParticipants(prev => [...prev, { ...participant, id: identity || participant.id }]);
   };
 
   const handleKick = async (participant: CallParticipant) => {
     const roomId = voice.getRoomId();
-    if (!roomId || !participant.call_sid) return;
-    await kickParticipant(roomId, voice.getWorkspaceId(), participant.call_sid);
-    setInvitedParticipants(prev => prev.filter(p => p.id !== participant.id));
-    setHeldIds(prev => { const next = new Set(prev); next.delete(participant.id); return next; });
+    if (!roomId) { console.warn("[kick] no roomId"); return; }
+    const participantId = participant.id;
+    if (!participantId) { console.warn("[kick] participant has no id", participant); return; }
+    try {
+      await kickParticipant(roomId, voice.getWorkspaceId(), participantId);
+      setInvitedParticipants(prev => prev.filter(p => p.id !== participant.id));
+      setHeldIds(prev => { const next = new Set(prev); next.delete(participant.id); return next; });
+    } catch (err) {
+      console.error("[kick] failed", err);
+      setStartError(err instanceof Error ? err.message : "Kick failed");
+    }
   };
 
   const handleHold = async (participant: CallParticipant, hold: boolean) => {
     const roomId = voice.getRoomId();
-    if (!roomId || !participant.call_sid) return;
-    await holdParticipant(roomId, participant.call_sid, voice.getWorkspaceId(), hold);
+    if (!roomId) return;
+    try {
+      await holdParticipant(roomId, participant.id, voice.getWorkspaceId(), hold);
+    } catch (err) {
+      console.error("[hold] failed", err);
+      setStartError(err instanceof Error ? err.message : "Hold failed");
+      return;
+    }
     setHeldIds(prev => {
       const next = new Set(prev);
       hold ? next.add(participant.id) : next.delete(participant.id);

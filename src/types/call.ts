@@ -9,7 +9,8 @@ export type CallType = "voice" | "video";
 
 export interface CallFormData {
   workspaceId: string;
-  identity: string;
+  callerIdentity: string;
+  calleeIdentity: string;
   roomName: string;
   phoneNumber: string;
   callType: CallType;

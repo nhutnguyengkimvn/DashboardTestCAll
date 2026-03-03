@@ -72,22 +72,31 @@ export async function inviteParticipant(
   return body.data ?? body;
 }
 
-export async function kickParticipant(roomId: string, workspaceId: string, callSid: string): Promise<void> {
+export async function fetchRoomParticipants(roomId: string, workspaceId: string): Promise<import("@/types/call").CallParticipant[]> {
+  const params = new URLSearchParams({ workspace_id: workspaceId });
+  const res = await fetch(`${BASE_URL}/sessions/rooms/${roomId}/participants?${params}`, opts);
+  if (!res.ok) throw new Error(`Fetch participants failed: ${res.status}`);
+  const body = await res.json();
+  const data = body.data;
+  return Array.isArray(data) ? data : (data?.participants ?? data?.items ?? []);
+}
+
+export async function kickParticipant(roomId: string, workspaceId: string, participantId: string): Promise<void> {
   const res = await fetch(`${BASE_URL}/sessions/rooms/${roomId}/participants/kick`, {
     ...opts,
     method: "POST",
-    body: JSON.stringify({ workspace_id: workspaceId, call_sid: callSid }),
+    body: JSON.stringify({ workspace_id: workspaceId, participant_id: participantId }),
   });
   if (!res.ok) throw new Error(`Kick failed: ${res.status}`);
 }
 
 export async function holdParticipant(
   roomId: string,
-  callSid: string,
+  participantId: string,
   workspaceId: string,
   hold: boolean,
 ): Promise<void> {
-  const res = await fetch(`${BASE_URL}/sessions/rooms/${roomId}/participants/${callSid}/hold`, {
+  const res = await fetch(`${BASE_URL}/sessions/rooms/${roomId}/participants/${participantId}/hold`, {
     ...opts,
     method: "PUT",
     body: JSON.stringify({ workspace_id: workspaceId, hold }),

@@ -41,6 +41,7 @@ export function useTwilioVoice() {
     room: RoomResponse,
     workspaceId: string,
     identity: string,
+    calleeIdentity: string,
   ) => {
     setCallState("connecting");
     setError(null);
@@ -69,7 +70,8 @@ export function useTwilioVoice() {
         To: to,
         room_call_id: room.id,
         workspace_id: workspaceId,
-        identity,
+        caller_identity: identity,
+        callee_identity: calleeIdentity,
       };
       const call = await device.connect({ params });
       callRef.current = call;
@@ -139,7 +141,6 @@ export function useTwilioVoice() {
 
   const getRoomId = useCallback(() => roomIdRef.current, []);
   const getWorkspaceId = useCallback(() => workspaceIdRef.current, []);
-  const getCallSid = useCallback(() => callRef.current?.parameters?.CallSid ?? null, []);
 
-  return { callState, isMuted, error, duration, connect, disconnect, endMeeting, toggleMute, getRoomId, getWorkspaceId, getCallSid };
+  return { callState, isMuted, error, duration, connect, disconnect, endMeeting, toggleMute, getRoomId, getWorkspaceId };
 }
