@@ -8,6 +8,7 @@ interface VoiceConnectedSectionProps {
   callee: string;
   isMuted: boolean;
   isMainOnHold: boolean;
+  isMainCalleeKicked: boolean;
   isDisconnecting: boolean;
   participants: CallParticipant[];
   heldIds: Set<string>;
@@ -16,13 +17,13 @@ interface VoiceConnectedSectionProps {
   onMainKick: () => void;
   onLeave: () => void;
   onEndMeeting: () => void;
-  onInvite: (callee: string, identity: string) => Promise<void>;
+  onInvite: (callee: string, callerIdentity: string, calleeIdentity: string) => Promise<void>;
   onHold: (participant: CallParticipant, hold: boolean) => Promise<void>;
   onKick: (participant: CallParticipant) => Promise<void>;
 }
 
 export function VoiceConnectedSection({
-  callee, isMuted, isMainOnHold, isDisconnecting,
+  callee, isMuted, isMainOnHold, isMainCalleeKicked, isDisconnecting,
   participants, heldIds,
   onToggleMute, onMainHold, onMainKick, onLeave, onEndMeeting, onInvite, onHold, onKick,
 }: VoiceConnectedSectionProps) {
@@ -32,6 +33,7 @@ export function VoiceConnectedSection({
         callee={callee}
         isMuted={isMuted}
         isMainOnHold={isMainOnHold}
+        isMainCalleeKicked={isMainCalleeKicked}
         isDisconnecting={isDisconnecting}
         onToggleMute={onToggleMute}
         onMainHold={onMainHold}

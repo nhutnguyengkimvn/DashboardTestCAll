@@ -31,6 +31,7 @@ export function CallRoomPanel() {
   const [invitedParticipants, setInvitedParticipants] = useState<CallParticipant[]>([]);
   const [heldIds, setHeldIds] = useState<Set<string>>(new Set());
   const [isMainOnHold, setIsMainOnHold] = useState(false);
+  const [isMainCalleeKicked, setIsMainCalleeKicked] = useState(false);
 
   const { rooms, loading: roomsLoading, error: roomsError, refresh: refreshRooms } = useRooms(form.workspaceId);
 
@@ -50,6 +51,7 @@ export function CallRoomPanel() {
       setInvitedParticipants([]);
       setHeldIds(new Set());
       setIsMainOnHold(false);
+      setIsMainCalleeKicked(false);
       refreshRooms();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,10 +66,8 @@ export function CallRoomPanel() {
     setStartError(null);
     try {
       if (isVideo) {
-        const [token, room] = await Promise.all([
-          fetchVideoToken(form.workspaceId, form.callerIdentity),
-          createRoom(form.workspaceId, form.roomName, "video"),
-        ]);
+        const room = await createRoom(form.workspaceId, form.roomName, "video");
+        const token = await fetchVideoToken(form.workspaceId, form.callerIdentity, room.name);
         await videoRoom.connect(token, room, form.workspaceId, form.callerIdentity, form.roomName);
       } else {
         const [token, room] = await Promise.all([
@@ -100,25 +100,34 @@ export function CallRoomPanel() {
     const roomId = voice.getRoomId();
     if (!roomId) return;
     const next = !isMainOnHold;
-    await holdParticipant(roomId, form.callerIdentity, voice.getWorkspaceId(), next);
+    await holdParticipant(roomId, form.calleeIdentity, voice.getWorkspaceId(), next);
     setIsMainOnHold(next);
+  };
+
+  const handleVideoKick = async (participantIdentity: string) => {
+    try {
+      await videoRoom.kick(participantIdentity);
+    } catch (err) {
+      setStartError(err instanceof Error ? err.message : "Kick failed");
+    }
   };
 
   const handleMainKick = async () => {
     const roomId = voice.getRoomId();
     if (!roomId) return;
     try {
-      await kickParticipant(roomId, voice.getWorkspaceId(), form.callerIdentity);
+      await kickParticipant(roomId, voice.getWorkspaceId(), form.calleeIdentity);
+      setIsMainCalleeKicked(true);
     } catch (err) {
       setStartError(err instanceof Error ? err.message : "Kick failed");
     }
   };
 
-  const handleInvite = async (callee: string, identity: string) => {
+  const handleInvite = async (callee: string, callerIdentity: string, calleeIdentity: string) => {
     const roomId = voice.getRoomId();
     if (!roomId) return;
-    const participant = await inviteParticipant(roomId, voice.getWorkspaceId(), callee, identity);
-    setInvitedParticipants(prev => [...prev, { ...participant, id: identity || participant.id }]);
+    const participant = await inviteParticipant(roomId, voice.getWorkspaceId(), callee, callerIdentity, calleeIdentity);
+    setInvitedParticipants(prev => [...prev, { ...participant, id: calleeIdentity || participant.id }]);
   };
 
   const handleKick = async (participant: CallParticipant) => {
@@ -244,6 +253,7 @@ export function CallRoomPanel() {
                 onToggleCamera={videoRoom.toggleCamera}
                 onLeave={handleDisconnect}
                 onEndMeeting={handleEndMeeting}
+                onKick={handleVideoKick}
               />
             )}
 
@@ -252,6 +262,7 @@ export function CallRoomPanel() {
                 callee={form.phoneNumber}
                 isMuted={voice.isMuted}
                 isMainOnHold={isMainOnHold}
+                isMainCalleeKicked={isMainCalleeKicked}
                 isDisconnecting={isDisconnecting}
                 participants={invitedParticipants}
                 heldIds={heldIds}

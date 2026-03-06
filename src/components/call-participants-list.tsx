@@ -57,8 +57,11 @@ function ParticipantCard({ participant, isOnHold, onHold, onKick }: CardProps) {
           <p className="text-xs font-medium text-slate-200 truncate leading-tight">
             {participant.callee}
           </p>
+          {participant.id && (
+            <p className="text-xs text-slate-500 truncate mt-0.5">ID: {participant.id}</p>
+          )}
           {participant.caller && (
-            <p className="text-xs text-slate-500 truncate mt-0.5">via {participant.caller}</p>
+            <p className="text-xs text-slate-500 truncate">via {participant.caller}</p>
           )}
         </div>
 

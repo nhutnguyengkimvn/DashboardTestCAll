@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Video, AlertCircle } from "lucide-react";
 import { useTwilioVideoJoin } from "@/hooks/use-twilio-video-join";
-import { fetchVideoToken } from "@/lib/api-client";
+import { fetchVideoToken, fetchRooms } from "@/lib/api-client";
 import { VideoParticipant } from "./video-participant";
 import { VideoCallControls } from "./video-call-controls";
 import { CallTimer } from "./call-timer";
@@ -17,7 +17,7 @@ interface JoinForm {
 const DEFAULT_FORM: JoinForm = {
   roomName: "",
   workspaceId: "447c0d66-ac2b-4120-8378-cf9858fc5af4",
-  identity: "f9deb6d0-55e7-4bed-9d36-482cad36b442",
+  identity: crypto.randomUUID(),
 };
 
 function Field({ label, value, placeholder, onChange }: { label: string; value: string; placeholder: string; onChange: (v: string) => void }) {
@@ -37,7 +37,7 @@ function Field({ label, value, placeholder, onChange }: { label: string; value: 
 export function JoinVideoPanel() {
   const [form, setForm] = useState<JoinForm>(DEFAULT_FORM);
   const [joinError, setJoinError] = useState<string | null>(null);
-  const { callState, isMuted, isCameraOff, error, duration, participants, localParticipant, join, leave, toggleMute, toggleCamera } = useTwilioVideoJoin();
+  const { callState, isMuted, isCameraOff, error, duration, participants, localParticipant, join, leave, endMeeting, kick, toggleMute, toggleCamera } = useTwilioVideoJoin();
 
   const isConnected = callState === "connected";
   const isConnecting = callState === "connecting";
@@ -48,8 +48,10 @@ export function JoinVideoPanel() {
     e.preventDefault();
     setJoinError(null);
     try {
-      const token = await fetchVideoToken(form.workspaceId, form.identity);
-      await join(token, form.roomName);
+      const rooms = await fetchRooms(form.workspaceId);
+      const found = rooms.find(r => r.name === form.roomName);
+      const token = await fetchVideoToken(form.workspaceId, form.identity, form.roomName);
+      await join(token, form.roomName, found?.id ?? "", form.workspaceId, form.identity);
     } catch (err) {
       setJoinError(err instanceof Error ? err.message : "Failed to join");
     }
@@ -76,7 +78,9 @@ export function JoinVideoPanel() {
         <div className="flex-1 p-4">
           <div className={`grid gap-3 h-full ${total <= 1 ? "grid-cols-1 max-w-2xl mx-auto" : total <= 4 ? "grid-cols-2" : "grid-cols-3"}`}>
             {localParticipant && <VideoParticipant participant={localParticipant} isLocal />}
-            {participants.map(p => <VideoParticipant key={p.sid} participant={p} />)}
+            {participants.map(p => (
+              <VideoParticipant key={p.sid} participant={p} onKick={() => kick(p.identity)} />
+            ))}
           </div>
         </div>
 
@@ -88,7 +92,7 @@ export function JoinVideoPanel() {
             onToggleMute={toggleMute}
             onToggleCamera={toggleCamera}
             onLeave={leave}
-            onEndMeeting={leave}
+            onEndMeeting={endMeeting}
           />
         </div>
       </div>

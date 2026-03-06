@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef } from "react";
 import type { Room, LocalParticipant, RemoteParticipant } from "twilio-video";
 import type { CallState, RoomResponse } from "@/types/call";
-import { leaveRoom, endRoom } from "@/lib/api-client";
+import { leaveRoom, endRoom, kickParticipant } from "@/lib/api-client";
 
 export function useTwilioVideoRoom() {
   const [callState, setCallState] = useState<CallState>("idle");
@@ -96,6 +96,11 @@ export function useTwilioVideoRoom() {
     setCallState("idle");
   }, [reset]);
 
+  const kick = useCallback(async (participantIdentity: string) => {
+    if (!roomIdRef.current) return;
+    await kickParticipant(roomIdRef.current, workspaceIdRef.current, participantIdentity);
+  }, []);
+
   const toggleMute = useCallback(() => {
     const room = roomRef.current;
     if (!room) return;
@@ -115,6 +120,6 @@ export function useTwilioVideoRoom() {
   return {
     callState, isMuted, isCameraOff, error, duration,
     participants, localParticipant,
-    connect, disconnect, endMeeting, toggleMute, toggleCamera,
+    connect, disconnect, endMeeting, kick, toggleMute, toggleCamera,
   };
 }

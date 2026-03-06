@@ -7,23 +7,25 @@ interface CallControlsProps {
   callee: string;
   isMuted: boolean;
   isMainOnHold: boolean;
+  isMainCalleeKicked: boolean;
   isDisconnecting: boolean;
   onToggleMute: () => void;
   onMainHold: () => void;
   onMainKick: () => void;
   onLeave: () => void;
   onEndMeeting: () => void;
-  onInvite: (callee: string, identity: string) => Promise<void>;
+  onInvite: (callee: string, callerIdentity: string, calleeIdentity: string) => Promise<void>;
 }
 
 export function CallControls({
-  callee, isMuted, isMainOnHold, isDisconnecting,
+  callee, isMuted, isMainOnHold, isMainCalleeKicked, isDisconnecting,
   onToggleMute, onMainHold, onMainKick, onLeave, onEndMeeting, onInvite,
 }: CallControlsProps) {
   const [showLeaveMenu, setShowLeaveMenu] = useState(false);
   const [showInvite, setShowInvite] = useState(false);
   const [inviteCallee, setInviteCallee] = useState("");
   const [inviteIdentity, setInviteIdentity] = useState("");
+  const [inviteCalleeIdentity, setInviteCalleeIdentity] = useState("");
   const [isCalling, setIsCalling] = useState(false);
 
   const digits = callee.replace(/\D/g, "");
@@ -34,9 +36,10 @@ export function CallControls({
     if (!inviteCallee) return;
     setIsCalling(true);
     try {
-      await onInvite(inviteCallee, inviteIdentity);
+      await onInvite(inviteCallee, inviteIdentity, inviteCalleeIdentity);
       setInviteCallee("");
       setInviteIdentity("");
+      setInviteCalleeIdentity("");
       setShowInvite(false);
     } finally {
       setIsCalling(false);
@@ -46,6 +49,7 @@ export function CallControls({
   const fillInviteDefaults = () => {
     setInviteCallee("+18042221111");
     setInviteIdentity("f9deb6d0-55e7-4bed-9d36-482cad36b442");
+    setInviteCalleeIdentity(crypto.randomUUID());
   };
 
   return (
@@ -158,12 +162,24 @@ export function CallControls({
                 transition-colors duration-150
               "
             />
+            <input
+              type="text"
+              value={inviteCalleeIdentity}
+              onChange={e => setInviteCalleeIdentity(e.target.value)}
+              placeholder="Identity To (callee)"
+              className="
+                w-full px-3 py-2 rounded-lg text-sm text-slate-100
+                bg-slate-800/60 border border-white/8 placeholder-slate-600
+                focus:outline-none focus:border-blue-500/60 focus:ring-1 focus:ring-blue-500/30
+                transition-colors duration-150
+              "
+            />
             <div className="flex gap-2">
               <input
                 type="text"
                 value={inviteIdentity}
                 onChange={e => setInviteIdentity(e.target.value)}
-                placeholder="identity (optional)"
+                placeholder="Caller identity (optional)"
                 className="
                   flex-1 px-3 py-2 rounded-lg text-sm text-slate-100
                   bg-slate-800/60 border border-white/8 placeholder-slate-600
@@ -203,8 +219,8 @@ export function CallControls({
         )}
       </div>
 
-      {/* Main participant card */}
-      <div className={`
+      {/* Main participant card — hidden after callee is kicked */}
+      {!isMainCalleeKicked && <div className={`
         flex flex-col gap-3 p-3 rounded-xl border transition-all duration-200
         ${isMainOnHold
           ? "bg-amber-500/5 border-amber-500/25"
@@ -266,7 +282,7 @@ export function CallControls({
             Kick
           </button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

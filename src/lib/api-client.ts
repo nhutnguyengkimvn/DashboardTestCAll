@@ -5,11 +5,11 @@ const BASE_URL = "http://localhost:4346";
 const headers = { "Content-Type": "application/json" };
 const opts: RequestInit = { headers, credentials: "include" };
 
-export async function fetchVideoToken(workspaceId: string, identity: string): Promise<string> {
+export async function fetchVideoToken(workspaceId: string, identity: string, roomName: string): Promise<string> {
   const res = await fetch(`${BASE_URL}/calls/token/video`, {
     ...opts,
     method: "POST",
-    body: JSON.stringify({ workspaceId, identity }),
+    body: JSON.stringify({ workspace_id: workspaceId, identity, room_name: roomName }),
   });
   if (!res.ok) throw new Error(`Video token fetch failed: ${res.status}`);
   const body = await res.json();
@@ -60,12 +60,13 @@ export async function inviteParticipant(
   roomId: string,
   workspaceId: string,
   callee: string,
-  identity: string,
+  callerIdentity: string,
+  calleeIdentity: string,
 ): Promise<import("@/types/call").CallParticipant> {
   const res = await fetch(`${BASE_URL}/sessions/rooms/${roomId}/participants/invite`, {
     ...opts,
     method: "POST",
-    body: JSON.stringify({ workspace_id: workspaceId, callee, identity }),
+    body: JSON.stringify({ workspace_id: workspaceId, callee, caller_identity: callerIdentity, callee_identity: calleeIdentity }),
   });
   if (!res.ok) throw new Error(`Invite failed: ${res.status}`);
   const body = await res.json();

@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef } from "react";
 import type { Room, LocalParticipant, RemoteParticipant } from "twilio-video";
 import type { CallState } from "@/types/call";
+import { leaveRoom, endRoom, kickParticipant } from "@/lib/api-client";
 
 export function useTwilioVideoJoin() {
   const [callState, setCallState] = useState<CallState>("idle");
@@ -15,6 +16,9 @@ export function useTwilioVideoJoin() {
 
   const roomRef = useRef<Room | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const roomIdRef = useRef<string>("");
+  const workspaceIdRef = useRef<string>("");
+  const identityRef = useRef<string>("");
 
   const stopTimer = useCallback(() => {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
@@ -36,9 +40,12 @@ export function useTwilioVideoJoin() {
     stopTimer();
   }, [stopTimer]);
 
-  const join = useCallback(async (token: string, roomName: string) => {
+  const join = useCallback(async (token: string, roomName: string, roomId: string, workspaceId: string, identity: string) => {
     setCallState("connecting");
     setError(null);
+    roomIdRef.current = roomId;
+    workspaceIdRef.current = workspaceId;
+    identityRef.current = identity;
 
     try {
       const { connect } = await import("twilio-video");
@@ -64,11 +71,28 @@ export function useTwilioVideoJoin() {
     }
   }, [reset]);
 
-  const leave = useCallback(() => {
+  const leave = useCallback(async () => {
     setCallState("disconnecting");
+    if (roomIdRef.current) {
+      await leaveRoom(roomIdRef.current, workspaceIdRef.current, identityRef.current).catch(() => {});
+    }
     reset();
     setCallState("idle");
   }, [reset]);
+
+  const endMeeting = useCallback(async () => {
+    setCallState("disconnecting");
+    if (roomIdRef.current) {
+      await endRoom(roomIdRef.current, workspaceIdRef.current, identityRef.current).catch(() => {});
+    }
+    reset();
+    setCallState("idle");
+  }, [reset]);
+
+  const kick = useCallback(async (participantId: string) => {
+    if (!roomIdRef.current) return;
+    await kickParticipant(roomIdRef.current, workspaceIdRef.current, participantId);
+  }, []);
 
   const toggleMute = useCallback(() => {
     const room = roomRef.current;
@@ -89,6 +113,6 @@ export function useTwilioVideoJoin() {
   return {
     callState, isMuted, isCameraOff, error, duration,
     participants, localParticipant,
-    join, leave, toggleMute, toggleCamera,
+    join, leave, endMeeting, kick, toggleMute, toggleCamera,
   };
 }

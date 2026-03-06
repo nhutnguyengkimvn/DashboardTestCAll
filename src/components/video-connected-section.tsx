@@ -14,12 +14,13 @@ interface VideoConnectedSectionProps {
   onToggleCamera: () => void;
   onLeave: () => void;
   onEndMeeting: () => void;
+  onKick: (participantIdentity: string) => Promise<void>;
 }
 
 export function VideoConnectedSection({
   localParticipant, participants,
   isMuted, isCameraOff, isDisconnecting,
-  onToggleMute, onToggleCamera, onLeave, onEndMeeting,
+  onToggleMute, onToggleCamera, onLeave, onEndMeeting, onKick,
 }: VideoConnectedSectionProps) {
   const total = participants.length + (localParticipant ? 1 : 0);
 
@@ -30,7 +31,7 @@ export function VideoConnectedSection({
           <VideoParticipant participant={localParticipant} isLocal />
         )}
         {participants.map(p => (
-          <VideoParticipant key={p.sid} participant={p} />
+          <VideoParticipant key={p.sid} participant={p} onKick={() => onKick(p.identity)} />
         ))}
       </div>
 
